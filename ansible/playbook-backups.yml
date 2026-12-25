@@ -1,0 +1,16 @@
+---
+- name: Configure Automated Non-Blocking Hot Backups
+  hosts: pxc_cluster
+  become: yes
+  tasks:
+    - name: Install Percona XtraBackup Utility Package
+      apt:
+        name: percona-xtrabackup-80
+        state: present
+
+    - name: Establish Backup Cron Policy (Daily Non-Blocking)
+      cron:
+        name: "Percona XtraBackup Sync Execution"
+        minute: "0"
+        hour: "2"
+        job: "/usr/bin/xtrabackup --backup --user=root --password={{ mysql_root_password }} --target-dir=/data/backups/$(date +\%F) > /var/log/xtrabackup.log 2>&1"

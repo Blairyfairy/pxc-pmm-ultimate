@@ -1,0 +1,44 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: pxc-db-cluster
+spec:
+  serviceName: "pxc-internal"
+  replicas: 3
+  selector:
+    matchLabels:
+      app: pxc-node
+  template:
+    metadata:
+      labels:
+        app: pxc-node
+    spec:
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+          - labelSelector:
+              matchExpressions:
+              - key: app
+                operator: In
+                values: ["pxc-node"]
+            topologyKey: "kubernetes.io/hostname"
+      containers:
+      - name: pxc
+        image: percona/percona-xtradb-cluster:8.0
+        env:
+        - name: MYSQL_ROOT_PASSWORD
+          value: "root_password"
+        ports:
+        - containerPort: 3306
+          name: mysql
+        volumeMounts:
+        - name: pxc-persistent-storage
+          mountPath: /var/lib/mysql
+  volumeClaimTemplates:
+  - metadata:
+      name: pxc-persistent-storage
+    spec:
+      accessModes: [ "ReadWriteOnce" ]
+      resources:
+        requests:
+          storage: 20Gi

@@ -1,0 +1,85 @@
+version: '3.8'
+
+services:
+  pmm-server:
+    image: percona/pmm-server:2
+    container_name: pmm-server
+    ports:
+      - "80:80"
+      - "443:443"
+    restart: always
+    environment:
+      - DISABLE_TELEMETRY=1
+
+  pxc-node1:
+    image: percona/percona-xtradb-cluster:8.0
+    container_name: pxc-node1
+    environment:
+      - MYSQL_ROOT_PASSWORD=root_password
+      - XTRABACKUP_PASSWORD=backup_password
+      - CLUSTER_NAME=pxc-cluster
+    ports:
+      - "33061:3306"
+    volumes:
+      - pxc_node1_data:/var/lib/mysql
+    labels:
+      - "com.centurylinklabs.watchtower.enable=true"
+
+  pxc-node2:
+    image: percona/percona-xtradb-cluster:8.0
+    container_name: pxc-node2
+    environment:
+      - MYSQL_ROOT_PASSWORD=root_password
+      - XTRABACKUP_PASSWORD=backup_password
+      - CLUSTER_NAME=pxc-cluster
+      - CLUSTER_JOIN=pxc-node1
+    depends_on:
+      - pxc-node1
+    volumes:
+      - pxc_node2_data:/var/lib/mysql
+    labels:
+      - "com.centurylinklabs.watchtower.enable=true"
+
+  pxc-node3:
+    image: percona/percona-xtradb-cluster:8.0
+    container_name: pxc-node3
+    environment:
+      - MYSQL_ROOT_PASSWORD=root_password
+      - XTRABACKUP_PASSWORD=backup_password
+      - CLUSTER_NAME=pxc-cluster
+      - CLUSTER_JOIN=pxc-node1
+    depends_on:
+      - pxc-node1
+    volumes:
+      - pxc_node3_data:/var/lib/mysql
+    labels:
+      - "com.centurylinklabs.watchtower.enable=true"
+
+  proxysql:
+    image: proxysql/proxysql:latest
+    container_name: proxysql
+    ports:
+      - "6032:6032"
+      - "6033:6033"
+    depends_on:
+      - pxc-node1
+      - pxc-node2
+      - pxc-node3
+    volumes:
+      - proxysql_data:/var/lib/proxysql
+    labels:
+      - "com.centurylinklabs.watchtower.enable=true"
+
+  watchtower:
+    image: containrrr/watchtower
+    container_name: watchtower
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    command: --label-enable --interval 86400
+    restart: always
+
+volumes:
+  pxc_node1_data:
+  pxc_node2_data:
+  pxc_node3_data:
+  proxysql_data:
